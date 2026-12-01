@@ -473,6 +473,18 @@ static GSList *scan(struct sr_dev_driver *di, GSList *options)
 	int ret;
 
 #ifdef _WIN32
+	/* WCH indices share SDK handles. Reopening an owned index during Scan
+	 * could replace or close the connection used by the existing instance.
+	 * Refuse before WCH enumeration and the libusb fallback alike. */
+	for (l = drvc->instances; l; l = l->next) {
+		sdi = l->data;
+		devc = sdi->priv;
+		if (devc->use_wch &&
+				(devc->wch.opened || has_acquisition_resources(devc))) {
+			sr_warn("Stop and close the current WCH device before scanning.");
+			return NULL;
+		}
+	}
 	devices = scan_wch(di, options);
 	if (devices)
 		return std_scan_complete(di, devices);
