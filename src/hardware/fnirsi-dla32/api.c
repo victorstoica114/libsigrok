@@ -137,6 +137,14 @@ static gboolean has_acquisition_resources(const struct dev_context *devc)
 		;
 }
 
+#ifdef _WIN32
+static gboolean has_wch_ownership(const struct dev_context *devc)
+{
+	return devc->use_wch &&
+		(devc->wch.opened || has_acquisition_resources(devc));
+}
+#endif
+
 static void wire_trace_close(struct dev_context *devc)
 {
 	FILE *trace = devc->wire_trace;
@@ -479,8 +487,7 @@ static GSList *scan(struct sr_dev_driver *di, GSList *options)
 	for (l = drvc->instances; l; l = l->next) {
 		sdi = l->data;
 		devc = sdi->priv;
-		if (devc->use_wch &&
-				(devc->wch.opened || has_acquisition_resources(devc))) {
+		if (has_wch_ownership(devc)) {
 			sr_warn("Stop and close the current WCH device before scanning.");
 			return NULL;
 		}
@@ -563,10 +570,20 @@ static int dev_open(struct sr_dev_inst *sdi)
 #ifdef _WIN32
 	struct dev_context *devc = sdi->priv;
 	if (devc->use_wch) {
-#if DLA_WCH_WORKER
-		if (has_acquisition_resources(devc))
-			return SR_ERR;
-#endif
+		struct drv_context *drvc = sdi->driver->context;
+		GSList *l;
+
+		/* Earlier scans can leave multiple instances for the same SDK index.
+		 * Check their ownership before reopening that shared connection. */
+		for (l = drvc->instances; l; l = l->next) {
+			const struct sr_dev_inst *other = l->data;
+			const struct dev_context *owner = other->priv;
+			if (has_wch_ownership(owner) && owner->wch.index == devc->wch.index) {
+				sr_err("WCH index %lu is already owned; close it before opening another instance.",
+					(unsigned long)devc->wch.index);
+				return SR_ERR;
+			}
+		}
 		if (dla_wch_open(&devc->wch) != SR_OK)
 			return SR_ERR_IO;
 		if (!dla_wch_model32(&devc->wch)) {

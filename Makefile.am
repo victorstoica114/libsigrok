@@ -848,6 +848,7 @@ EXTRA_DIST = \
 	tests/fnirsi-dla32-wch-scan/README.md \
 	tests/fnirsi-dla32-wch-scan/fixture.h \
 	tests/fnirsi-dla32-wch-scan/fake-sdk.c \
+	tests/fnirsi-dla32-wch-scan/open-probe.c \
 	tests/fnirsi-dla32-wch-scan/scan-probe.c \
 	contrib/fnirsi-dla32.md \
 	Doxyfile \
